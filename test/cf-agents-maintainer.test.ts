@@ -83,14 +83,15 @@ test("Custom CF gates pass on healthy inputs and catch regressions", () => {
   }
 });
 
-test("runCfAgentsSelfCheck passes end-to-end with Meta readiness and schema-valid receipt", async () => {
+test("runCfAgentsSelfCheck passes end-to-end with DeepSeek Flash readiness and schema-valid receipt", async () => {
   const dir = makeTempDir("cf-selfcheck-");
   const receiptPath = path.join(dir, "codegraph-receipt.json");
   try {
     const report = await runCfAgentsSelfCheck({ mode: "selfcheck", receiptOut: receiptPath });
     assert.equal(report.passed, true, JSON.stringify(report.gates, null, 2));
-    assert.equal(report.llmProvider.provider, "meta-model-api");
-    assert.equal(report.llmProvider.default_model, "muse-ember-1.1");
+    assert.equal(report.llmProvider.provider, "deepseek");
+    assert.equal(report.llmProvider.default_model, "deepseek-flash");
+    assert.equal(report.llmProvider.base_url, "https://api.deepseek.com/v1");
     assert.equal(report.llmProvider.max_output_tokens, 262_144);
     assert.equal(report.llmProvider.omit_json_object_response_format, true);
     if (report.receipt) {

@@ -9,7 +9,7 @@
     ".": "./src/index.ts",
     "./cf-agents-maintainer": "./src/cf-agents-maintainer.ts",
     "./rul-codegraph-client": "./src/rul-codegraph-client.ts",
-    "./meta-muse-client": "./src/meta-muse-client.ts",
+    "./deepseek-flash-client": "./src/deepseek-flash-client.ts",
     "./workspace-tools": "./src/workspace-tools.ts",
     "./optimizer-agent": "./src/optimizer-agent.ts",
     "./fork-pr-reviewer": "./src/fork-pr-reviewer.ts",

@@ -62,8 +62,8 @@ jobs:
           assert cfg["upstream_repo"] == "cloudflare/agents"
           assert cfg["fork_repo"] == "tuannx/agents"
           assert cfg["governance"]["upstream_automation"] is False
-          assert cfg["llm_provider"]["provider"] == "meta-model-api"
-          assert cfg["llm_provider"]["default_model"] == "muse-ember-1.1"
+          assert cfg["llm_provider"]["provider"] == "deepseek"
+          assert cfg["llm_provider"]["default_model"] == "deepseek-flash"
           assert cfg["llm_provider"]["max_output_tokens"] == 262144
           assert cfg["llm_provider"]["omit_json_object_response_format"] is True
           assert len(cfg["gates"]["vital_required"]) == 12

@@ -17,8 +17,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { summarizeMetaMuseReadiness } from "./meta-muse-client.ts";
-import type { MetaMuseReadiness } from "./meta-muse-client.ts";
+import { summarizeDeepSeekFlashReadiness } from "./deepseek-flash-client.ts";
+import type { DeepSeekFlashReadiness } from "./deepseek-flash-client.ts";
 import {
   RulCodegraphClient,
   resolveRuliteBinaryPath,
@@ -78,7 +78,7 @@ export interface ForkBindingInfo {
 export interface CfAgentsSelfCheckReport {
   project: "cloudflare-agents";
   mode: string;
-  llmProvider: MetaMuseReadiness;
+  llmProvider: DeepSeekFlashReadiness;
   forkBinding: ForkBindingInfo;
   gates: GateCheckResult[];
   receipt: CodegraphReceipt | null;
@@ -417,7 +417,7 @@ export async function runCfAgentsSelfCheck(options?: {
   return {
     project: "cloudflare-agents",
     mode,
-    llmProvider: summarizeMetaMuseReadiness(),
+    llmProvider: summarizeDeepSeekFlashReadiness(),
     forkBinding,
     gates,
     receipt,

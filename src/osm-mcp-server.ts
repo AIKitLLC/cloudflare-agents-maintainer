@@ -20,7 +20,7 @@ import readline from "node:readline";
 import { pathToFileURL } from "node:url";
 import { runCfAgentsSelfCheck } from "./cf-agents-maintainer.ts";
 import { FORK_REPO, UPSTREAM_REPO, VITAL_GATES, EXTENDED_BLOCKING_GATES, CUSTOM_BLOCKING_GATES } from "./fork-pr-reviewer.ts";
-import { summarizeMetaMuseReadiness } from "./meta-muse-client.ts";
+import { summarizeDeepSeekFlashReadiness } from "./deepseek-flash-client.ts";
 import {
   detectRuntimeDrift,
   loadRuntimeManifest,
@@ -323,7 +323,7 @@ export class OsmMcpServer {
         vital_gates: [...VITAL_GATES],
         extended_gates: [...EXTENDED_BLOCKING_GATES],
         custom_gates: [...CUSTOM_BLOCKING_GATES],
-        llm_provider: summarizeMetaMuseReadiness(),
+        llm_provider: summarizeDeepSeekFlashReadiness(),
         upstream_automation: false,
       });
     }

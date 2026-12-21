@@ -53,14 +53,14 @@ test("scrubEnvironment removes secret env vars and preserves safe vars", () => {
     PATH: "/usr/bin",
     HOME: "/home/test",
     GITHUB_TOKEN: ["tok", "placeholder"].join("-"),
-    META_API_KEY: ["meta", "placeholder"].join("-"),
+    DEEPSEEK_API_KEY: ["ds", "placeholder"].join("-"),
     DB_PASSWORD: ["pw", "placeholder"].join("-"),
     SAFE_MODE: "1",
   });
   assert.equal(clean.PATH, "/usr/bin");
   assert.equal(clean.SAFE_MODE, "1");
   assert.equal("GITHUB_TOKEN" in clean, false);
-  assert.equal("META_API_KEY" in clean, false);
+  assert.equal("DEEPSEEK_API_KEY" in clean, false);
   assert.equal("DB_PASSWORD" in clean, false);
 });
 

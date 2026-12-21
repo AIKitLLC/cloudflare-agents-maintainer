@@ -10,19 +10,17 @@ upstream_repo: "cloudflare/agents"
 fork_repo: "tuannx/agents"
 
 llm_provider:
-  provider: "meta-model-api"
-  base_url: "https://api.meta.ai/v1"
-  default_model: "muse-ember-1.1"
+  provider: "deepseek"
+  base_url: "https://api.deepseek.com/v1"
+  default_model: "deepseek-flash"
   model_chain:
-    - "muse-ember-1.1"
-    - "muse-ember-1.0"
+    - "deepseek-flash"
   fallback_providers:
     - "openrouter"
     - "gemini"
   api_key_envs:
-    - "META_API_KEY"
-    - "MODEL_API_KEY"
-  models_env: "OSM_META_MODELS"
+    - "DEEPSEEK_API_KEY"
+  models_env: "OSM_DEEPSEEK_MODELS"
   max_output_tokens: 262144
   omit_json_object_response_format: true
 

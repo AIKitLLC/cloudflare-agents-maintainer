@@ -2,7 +2,7 @@
 
 Standalone, zero-dependency TypeScript (Node 22 + Bun) self-dogfooding OSS maintainer agent for **`cloudflare/agents` ↔ `tuannx/agents`**.
 
-Built with native Cloudflare Agents SDK idioms (`Agent` / `AIChatAgent` hibernation symmetry, `onChatRecovery`, `MCPClientManager`-style tool routing), `rul-codegraph` MCP (`rulite-mcp` with `lang: "ts"`), Meta Model API (`muse-ember-1.1` default with OpenRouter/Gemini fallback), and strict upstream read-only governance (`upstream_automation: false`).
+Built with native Cloudflare Agents SDK idioms (`Agent` / `AIChatAgent` hibernation symmetry, `onChatRecovery`, `MCPClientManager`-style tool routing), `rul-codegraph` MCP (`rulite-mcp` with `lang: "ts"`), DeepSeek Flash (`deepseek-flash` default with OpenRouter/Gemini fallback), and strict upstream read-only governance (`upstream_automation: false`).
 
 ## Features
 
@@ -12,7 +12,7 @@ Built with native Cloudflare Agents SDK idioms (`Agent` / `AIChatAgent` hibernat
 - **Sandboxed Coding Workspace Tools (`src/workspace-tools.ts`)**: `list_files`, `search_code`, `read_file`, `edit_file`, `create_file`, `delete_file`, `move_file`, `revert_file`, `git_diff_summary` with path/package jailing, hibernation constructor guard, protected-hub guard, ESM barrel-cycle guard, and diff cap (`15f/400L` default, `35f/2000L` hard max).
 - **Autonomous Optimizer & Fork Reviewer (`src/optimizer-agent.ts`, `src/fork-pr-reviewer.ts`)**: batched JSON tool loop with mandatory Turn-1 blast radius, package-subtree cooldown, lesson distillation, and fail-closed fork-only auto-merge evaluator (`12` Vital + `2` Extended + `3` Custom gates).
 - **Inbound MCP Server (`src/osm-mcp-server.ts`)**: stdio JSON-RPC 2.0 server exposing the 6 canonical `osm.*` tools (`osm.list_pairs`, `osm.detect_drift`, `osm.run_dogfood_selfcheck`, `osm.self_rebuild_rerun`, `osm.cross_compare`, `osm.query_lessons`).
-- **Meta Model API Client (`src/meta-muse-client.ts`)**: defaults to `muse-ember-1.1` → `muse-ember-1.0` on `https://api.meta.ai/v1` (`META_API_KEY` / `MODEL_API_KEY`, `max_tokens: 262144`, omitting `response_format`), falling back to OpenRouter and Gemini.
+- **DeepSeek Flash Client (`src/deepseek-flash-client.ts`)**: defaults to `deepseek-flash` on `https://api.deepseek.com/v1` (`DEEPSEEK_API_KEY`, `max_tokens: 262144`, omitting `response_format`), falling back to OpenRouter and Gemini.
 
 ## Quick Start
 
