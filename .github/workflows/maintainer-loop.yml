@@ -94,7 +94,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.local/bin/rulite-mcp
-          key: rulite-mcp-${{ runner.os }}-335377d12e39bdb2fb3679701c72936473c71ad2
+          key: rulite-mcp-${{ runner.os }}-7e9bfc6a3356453265ead1b7b2fad75976d48582
 
       - name: Execute selected maintainer mode
         run: |

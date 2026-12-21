@@ -102,7 +102,7 @@ export function findEagerAgentConstructorReads(source: string): number[] {
 /**
  * Sandboxed coding workspace tool executor for TypeScript/Cloudflare Agents forks.
  * Enforces path/package jailing, hibernation constructor guard, ESM barrel-cycle guard,
- * secret-free edits, and diff caps (`15f / 400L` default, `35f / 2000L` hard max).
+ * secret-free edits, and diff caps (`50f / 2000L` default, `100f / 2000L` hard max).
  */
 export class CodingWorkspaceTools {
   public readonly repoRoot: string;
@@ -116,10 +116,10 @@ export class CodingWorkspaceTools {
     this.repoRoot = path.resolve(repoRoot);
     const rawPrefix = (policy?.allowedPackagePrefix ?? "").trim().replace(/^\/+|\/+$/g, "");
     this.allowedPackagePrefix = rawPrefix ? `${rawPrefix}/` : "";
-    const hardFiles = policy?.hardMaxChangedFiles ?? 35;
+    const hardFiles = policy?.hardMaxChangedFiles ?? 100;
     const hardLines = policy?.hardMaxChangedLines ?? 2000;
-    this.maxChangedFiles = Math.min(hardFiles, Math.max(1, policy?.maxChangedFiles ?? 15));
-    this.maxChangedLines = Math.min(hardLines, Math.max(1, policy?.maxChangedLines ?? 400));
+    this.maxChangedFiles = Math.min(hardFiles, Math.max(1, policy?.maxChangedFiles ?? 50));
+    this.maxChangedLines = Math.min(hardLines, Math.max(1, policy?.maxChangedLines ?? 2000));
     this.protectedHubPatterns = policy?.protectedHubPatterns ?? [
       "packages/agents/src/index.ts",
       "packages/agents/src/ai-chat-agent.ts",

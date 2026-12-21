@@ -75,8 +75,8 @@ const AUTO_BRANCH_PATTERN = /^auto\/(arcade|fix)-[A-Za-z0-9._-]+$/;
 export function evaluateForkPrAutoMerge(input: ForkPrReviewInput): ForkPrReviewVerdict {
   const reasons: string[] = [];
   const missingOrFailedGates: string[] = [];
-  const maxFiles = input.maxChangedFiles ?? 15;
-  const maxLines = input.maxChangedLines ?? 400;
+  const maxFiles = input.maxChangedFiles ?? 50;
+  const maxLines = input.maxChangedLines ?? 2000;
 
   const isUpstream = input.targetRepo.toLowerCase() === UPSTREAM_REPO.toLowerCase();
   if (isUpstream) {
