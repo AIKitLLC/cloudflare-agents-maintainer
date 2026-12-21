@@ -77,6 +77,9 @@ jobs:
           assert not re.search(r"^\s*schedule\s*:", non_comment, re.M)
           assert not re.search(r"^\s*-\s*cron\s*:", non_comment, re.M)
           forbidden_expr = "${" + "{ inputs."
-          assert forbidden_expr not in loop_text.split("run:", 1)[-1], "Unsafe inputs interpolation in run block"
+          for job in loop_wf.get("jobs", {}).values():
+              for step in job.get("steps", []):
+                  if "run" in step:
+                      assert forbidden_expr not in step["run"], f"Unsafe inputs interpolation in step: {step.get('name')}"
           print("governance & config validation OK")
           PY
