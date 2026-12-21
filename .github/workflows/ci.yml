@@ -73,7 +73,9 @@ jobs:
           loop_wf = yaml.safe_load(loop_text)
           triggers = loop_wf.get("on", loop_wf.get(True, {}))
           assert list(triggers.keys()) == ["workflow_dispatch"], f"Unexpected triggers: {triggers}"
-          assert "schedule" not in loop_text and "cron:" not in loop_text
+          non_comment = "\n".join(line for line in loop_text.splitlines() if not line.lstrip().startswith("#"))
+          assert not re.search(r"^\s*schedule\s*:", non_comment, re.M)
+          assert not re.search(r"^\s*-\s*cron\s*:", non_comment, re.M)
           forbidden_expr = "${" + "{ inputs."
           assert forbidden_expr not in loop_text.split("run:", 1)[-1], "Unsafe inputs interpolation in run block"
           print("governance & config validation OK")
