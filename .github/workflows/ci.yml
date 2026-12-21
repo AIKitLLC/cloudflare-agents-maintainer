@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-node-and-bun:
+    name: TypeScript tests (Node 22 + Bun)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: Syntax check (Node 22 native strip-types)
+        run: npm run typecheck
+      - name: Run unit tests (Node 22)
+        run: npm test
+      - name: Run unit tests (Bun)
+        run: npm run test:bun
+      - name: Run selfcheck CLI
+        run: npm run selfcheck
+      - name: Verify shell script syntax
+        run: bash -n scripts/link-fork-cf-agents.sh scripts/build-rulite-mcp.sh
+
+  config-and-governance:
+    name: Config, workflow & governance check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Validate maintainer.yaml and workflow invariants
+        run: |
+          pip install --quiet pyyaml
+          python3 - <<'PY'
+          import re, yaml
+
+          cfg = yaml.safe_load(open("maintainer.yaml", encoding="utf-8"))
+          assert cfg["schema_version"] == "1.0"
+          assert cfg["project"] == "cloudflare-agents"
+          assert cfg["upstream_repo"] == "cloudflare/agents"
+          assert cfg["fork_repo"] == "tuannx/agents"
+          assert cfg["governance"]["upstream_automation"] is False
+          assert cfg["llm_provider"]["provider"] == "meta-model-api"
+          assert cfg["llm_provider"]["default_model"] == "muse-ember-1.1"
+          assert cfg["llm_provider"]["max_output_tokens"] == 262144
+          assert cfg["llm_provider"]["omit_json_object_response_format"] is True
+          assert len(cfg["gates"]["vital_required"]) == 12
+          assert cfg["rul_codegraph_mcp"]["ingest_lang"] == "ts"
+
+          loop_text = open(".github/workflows/maintainer-loop.yml", encoding="utf-8").read()
+          loop_wf = yaml.safe_load(loop_text)
+          triggers = loop_wf.get("on", loop_wf.get(True, {}))
+          assert list(triggers.keys()) == ["workflow_dispatch"], f"Unexpected triggers: {triggers}"
+          assert "schedule" not in loop_text and "cron:" not in loop_text
+          assert "${{ inputs." not in loop_text.split("run:", 1)[-1], "Unsafe inputs interpolation in run block"
+          print("governance & config validation OK")
+          PY

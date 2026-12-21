@@ -1,0 +1,28 @@
+{
+  "name": "@aikit/cloudflare-agents-maintainer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone self-dogfooding OSS maintainer agent for cloudflare/agents <-> tuannx/agents using Node 22 native strip-types, rul-codegraph MCP, and Meta Model API.",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./cf-agents-maintainer": "./src/cf-agents-maintainer.ts",
+    "./rul-codegraph-client": "./src/rul-codegraph-client.ts",
+    "./meta-muse-client": "./src/meta-muse-client.ts",
+    "./workspace-tools": "./src/workspace-tools.ts",
+    "./optimizer-agent": "./src/optimizer-agent.ts",
+    "./fork-pr-reviewer": "./src/fork-pr-reviewer.ts",
+    "./osm-mcp-server": "./src/osm-mcp-server.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "test:bun": "for f in test/*.test.ts; do bun test \"$f\" || exit 1; done",
+    "typecheck": "node --experimental-strip-types --check src/*.ts test/*.ts",
+    "selfcheck": "node --experimental-strip-types src/cf-agents-maintainer.ts --mode selfcheck",
+    "mcp:stdio": "node --experimental-strip-types src/osm-mcp-server.ts"
+  }
+}

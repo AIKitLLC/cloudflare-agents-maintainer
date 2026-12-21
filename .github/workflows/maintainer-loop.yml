@@ -1,0 +1,61 @@
+name: Maintainer Loop (Manual)
+
+# Manual dispatch ONLY — zero cron/schedule triggers.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Execution mode"
+        type: choice
+        default: selfcheck
+        options:
+          - detect-drift
+          - selfcheck
+          - rebuild-and-rerun
+          - codegraph-improve
+      meta_models:
+        description: "Meta Model API Muse chain (primary default: muse-ember-1.1 on https://api.meta.ai/v1)"
+        type: string
+        default: "muse-ember-1.1,muse-ember-1.0"
+      dry_run:
+        description: "Dry run (do not mutate fork or state)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  run-maintainer:
+    name: Run cloudflare-agents maintainer
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MODE: ${{ inputs.mode }}
+      OSM_META_MODELS: ${{ inputs.meta_models || 'muse-ember-1.1' }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      META_API_KEY: ${{ secrets.META_API_KEY }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Restore cached rulite-mcp sidecar
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.local/bin/rulite-mcp
+          key: rulite-mcp-${{ runner.os }}-335377d12e39bdb2fb3679701c72936473c71ad2
+      - name: Ensure rulite-mcp binary when cargo is available
+        run: |
+          if [ ! -x "$HOME/.local/bin/rulite-mcp" ] && command -v cargo >/dev/null 2>&1; then
+            bash scripts/build-rulite-mcp.sh
+          fi
+      - name: Run selected maintainer mode
+        run: |
+          set -euo pipefail
+          bash scripts/link-fork-cf-agents.sh --mode "$MODE"

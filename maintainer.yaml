@@ -1,0 +1,139 @@
+# Standalone self-dogfooding maintainer configuration for cloudflare/agents <-> tuannx/agents.
+#
+# Copyright 2026 AI Kit LLC. Licensed under the Apache License, Version 2.0.
+
+schema_version: "1.0"
+project: "cloudflare-agents"
+language: "typescript"
+lang_tag: "TS"
+upstream_repo: "cloudflare/agents"
+fork_repo: "tuannx/agents"
+
+llm_provider:
+  provider: "meta-model-api"
+  base_url: "https://api.meta.ai/v1"
+  default_model: "muse-ember-1.1"
+  model_chain:
+    - "muse-ember-1.1"
+    - "muse-ember-1.0"
+  fallback_providers:
+    - "openrouter"
+    - "gemini"
+  api_key_envs:
+    - "META_API_KEY"
+    - "MODEL_API_KEY"
+  models_env: "OSM_META_MODELS"
+  max_output_tokens: 262144
+  omit_json_object_response_format: true
+
+governance:
+  upstream_automation: false
+  upstream_approver: "tuannx"
+  fork_auto_merge_branches:
+    - "auto/arcade-*"
+    - "auto/fix-*"
+  workflow_triggers:
+    - "workflow_dispatch"
+  allow_cron_schedule: false
+
+dogfood:
+  runtime_name: "cloudflare-agents-runtime"
+  runtime_artifact: "packages/agents/dist/index.js"
+  fork_env_var: "CF_AGENTS_FORK_DIR"
+  state_branch: "triage-state"
+  manifest_path: "runtime-manifest.json"
+  drift_detection:
+    check_git_head_sha: true
+    check_source_tree_hash: true
+    check_upstream_lag: true
+    watched_paths:
+      - "packages/agents/src"
+      - "packages/agents/package.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+  lifecycle_commands:
+    build_fork_runtime: "pnpm --filter agents build"
+    link_or_install_runtime: "bash scripts/link-fork-cf-agents.sh --mode selfcheck"
+    build_maintainer: "npm run typecheck"
+    run_maintainer_selfcheck: "npm run selfcheck"
+    run_maintainer_improve: "node --experimental-strip-types src/cf-agents-maintainer.ts --mode codegraph-improve --require-mcp"
+  self_rebuild_policy:
+    auto_rebuild_on_drift: true
+    rerun_after_patch: true
+    max_generations: 3
+    rollback_on_gate_failure: true
+
+rul_codegraph_mcp:
+  enabled: true
+  binary_path: "~/.local/bin/rulite-mcp"
+  bootstrap_script: "scripts/build-rulite-mcp.sh"
+  ingest_lang: "ts"
+  receipt_path: "benchmarks/codegraph-receipt.json"
+  mandatory_turn1_blast_radius: true
+  blast_radius_k: 5
+  blast_radius_hops: 2
+  max_blast_radius_nodes: 800
+  min_codegraph_calls: 2
+  protected_hub_patterns:
+    - "packages/agents/src/index.ts"
+    - "packages/agents/src/ai-chat-agent.ts"
+    - "packages/agents/src/mcp/index.ts"
+  seed_queries:
+    - "Agent hibernate onChatRecovery messages"
+    - "MCPClientManager tool execution state"
+    - "Agent sql state persistence"
+
+studio_mcp:
+  server_name: "oss-maintainer-mcp"
+  exposed_tools:
+    - "osm.list_pairs"
+    - "osm.detect_drift"
+    - "osm.run_dogfood_selfcheck"
+    - "osm.self_rebuild_rerun"
+    - "osm.cross_compare"
+    - "osm.query_lessons"
+
+gates:
+  vital_required:
+    - "GATE-BUILD-TEST"
+    - "GATE-LINT-FORMAT"
+    - "GATE-ARCADE-L1-L2"
+    - "GATE-ARCADE-ATTEST"
+    - "GATE-REDTEAM-DOCTRINE"
+    - "GATE-DEFECT-PERSISTENCE-SYMMETRY"
+    - "GATE-DEFECT-MULTIPASS-GUARD"
+    - "GATE-DEFECT-EXCEPTION-CONTRACT"
+    - "GATE-DEFECT-OBSERVABILITY-TRAJECTORY"
+    - "GATE-RUL-CODEGRAPH"
+    - "GATE-DOGFOOD-SELFHOST"
+    - "GATE-SELF-REBUILD-RERUN"
+  extended_blocking:
+    - "GATE-PUBLIC-API-COMPAT"
+    - "GATE-SUPPLYCHAIN-HYGIENE"
+  thresholds:
+    max_new_cycles: 0
+    max_new_high_smells: 0
+    min_balanced_architecture_score_delta: 0.0
+    max_changed_files_per_task: 15
+    max_changed_lines_per_task: 400
+    hard_max_changed_files: 35
+    hard_max_changed_lines: 2000
+    max_sync_lag_hours: 168
+    min_codegraph_calls: 2
+    baseline_barrel_cycles: 3
+  custom_gates:
+    - id: "GATE-CUSTOM-CF-HIBERNATION-SYMMETRY"
+      name: "Cloudflare Agent Hibernation Symmetry"
+      blocking: true
+      description: "Verifies Agent/DurableObject constructors never eagerly read this.messages before wake and state survives hibernate/restore roundtrip without dropping sibling fields."
+      verify_cmd: "node --experimental-strip-types src/cf-agents-maintainer.ts --mode gate-hibernation"
+    - id: "GATE-CUSTOM-CF-EMPTY-STREAM-RECOVERY"
+      name: "Cloudflare AIChatAgent Empty Stream Recovery"
+      blocking: true
+      description: "Verifies onChatRecovery handles empty or aborted streaming turns without losing prior conversation context."
+      verify_cmd: "node --experimental-strip-types src/cf-agents-maintainer.ts --mode gate-empty-stream"
+    - id: "GATE-CUSTOM-CF-BARREL-CYCLE-ZERO"
+      name: "Cloudflare Agents Zero ESM Barrel Cycles"
+      blocking: true
+      description: "Uses rul-codegraph MCP import graph to reject runtime cycles and barrel-cycle regressions across packages/agents."
+      verify_cmd: "node --experimental-strip-types src/cf-agents-maintainer.ts --mode gate-barrel-cycle"
