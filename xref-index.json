@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0",
+  "project": "cloudflare-agents",
+  "upstream_repo": "cloudflare/agents",
+  "fork_repo": "tuannx/agents",
+  "entries": []
+}

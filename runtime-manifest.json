@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "project": "cloudflare-agents",
+  "runtime_name": "cloudflare-agents-runtime",
+  "generation": 0,
+  "installed_fork_sha": null,
+  "installed_source_hash": null,
+  "upstream_head_sha": null,
+  "last_built_at": null,
+  "status": "unbuilt",
+  "last_known_good_sha": null,
+  "last_known_good_generation": 0
+}
