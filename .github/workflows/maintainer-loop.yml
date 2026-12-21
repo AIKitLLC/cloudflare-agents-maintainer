@@ -5,57 +5,272 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Execution mode"
+        description: "Production maintainer mode"
         type: choice
         default: selfcheck
         options:
-          - detect-drift
           - selfcheck
-          - rebuild-and-rerun
-          - codegraph-improve
+          - sync-fork
+          - arcade-improve
+          - bug-fix-scaffold
+          - self-rebuild-rerun
+          - speed-loop
+      issue_number:
+        description: "Optional upstream cloudflare/agents issue number for bug-fix-scaffold"
+        type: string
+        default: ""
       meta_models:
         description: "Meta Model API Muse chain (primary default: muse-ember-1.1 on https://api.meta.ai/v1)"
         type: string
         default: "muse-ember-1.1,muse-ember-1.0"
       dry_run:
-        description: "Dry run (do not mutate fork or state)"
+        description: "Dry run (do not mutate fork or upstream)"
         type: boolean
         default: true
+      auto_merge:
+        description: "Advisory flag for fork-only auto/* PR audit (upstream_automation is always false)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   run-maintainer:
-    name: Run cloudflare-agents maintainer
+    name: Run cloudflare-agents maintainer loop
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       MODE: ${{ inputs.mode }}
+      ISSUE_NUMBER: ${{ inputs.issue_number }}
       OSM_META_MODELS: ${{ inputs.meta_models || 'muse-ember-1.1' }}
       DRY_RUN: ${{ inputs.dry_run }}
+      AUTO_MERGE: ${{ inputs.auto_merge }}
+      UPSTREAM_REPO: cloudflare/agents
+      FORK_REPO: tuannx/agents
+      GH_TOKEN: ${{ github.token }}
       META_API_KEY: ${{ secrets.META_API_KEY }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout maintainer repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          fetch-depth: 1
+
+      - name: Checkout target fork (tuannx/agents)
+        if: inputs.mode != 'selfcheck'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          node-version: '22'
+          repository: tuannx/agents
+          path: target-fork
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3.12
+        if: inputs.mode == 'arcade-improve' || inputs.mode == 'sync-fork' || inputs.mode == 'bug-fix-scaffold' || inputs.mode == 'speed-loop'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Cache arcade-agent wheelhouse
+        if: inputs.mode == 'arcade-improve'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/pip
+          key: arcade-agent-ts-${{ runner.os }}-0.4.2
+
       - name: Restore cached rulite-mcp sidecar
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.local/bin/rulite-mcp
           key: rulite-mcp-${{ runner.os }}-335377d12e39bdb2fb3679701c72936473c71ad2
-      - name: Ensure rulite-mcp binary when cargo is available
-        run: |
-          if [ ! -x "$HOME/.local/bin/rulite-mcp" ] && command -v cargo >/dev/null 2>&1; then
-            bash scripts/build-rulite-mcp.sh
-          fi
-      - name: Run selected maintainer mode
+
+      - name: Execute selected maintainer mode
         run: |
           set -euo pipefail
-          bash scripts/link-fork-cf-agents.sh --mode "$MODE"
+          mkdir -p out
+
+          case "$MODE" in
+            selfcheck)
+              npm run selfcheck | tee out/selfcheck.json
+              {
+                echo "## cloudflare-agents-maintainer — selfcheck"
+                echo ""
+                echo "- Mode: \`selfcheck\` | \`dry_run=$DRY_RUN\` | \`upstream_automation=false\`"
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+
+            sync-fork)
+              python3 - <<'PY'
+          import json, os, urllib.request
+          upstream = os.environ["UPSTREAM_REPO"]
+          fork = os.environ["FORK_REPO"]
+          fork_owner = fork.split("/")[0]
+          token = os.environ.get("GH_TOKEN", "")
+          headers = {"Accept": "application/vnd.github+json", "User-Agent": "cloudflare-agents-maintainer"}
+          if token:
+              headers["Authorization"] = f"Bearer {token}"
+
+          def get_json(url):
+              req = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          up_meta = get_json(f"https://api.github.com/repos/{upstream}")
+          fork_meta = get_json(f"https://api.github.com/repos/{fork}")
+          up_branch = up_meta.get("default_branch", "main")
+          fork_branch = fork_meta.get("default_branch", "main")
+          cmp = get_json(f"https://api.github.com/repos/{upstream}/compare/{up_branch}...{fork_owner}:{fork_branch}")
+          report = {
+              "project": "cloudflare-agents",
+              "upstream_repo": upstream,
+              "fork_repo": fork,
+              "upstream_branch": up_branch,
+              "fork_branch": fork_branch,
+              "status": cmp.get("status"),
+              "ahead_by": cmp.get("ahead_by", 0),
+              "behind_by": cmp.get("behind_by", 0),
+              "total_commits": cmp.get("total_commits", 0),
+              "upstream_automation": False,
+              "dry_run": os.environ.get("DRY_RUN", "true") == "true",
+          }
+          with open("out/sync-lag.json", "w", encoding="utf-8") as fh:
+              json.dump(report, fh, indent=2)
+          print(json.dumps(report, indent=2))
+          summary = [
+              "## cloudflare-agents M-SYNC-LAG",
+              "",
+              f"- Upstream: `{upstream}:{up_branch}`",
+              f"- Fork: `{fork}:{fork_branch}`",
+              f"- Status: `{report['status']}` | ahead_by=`{report['ahead_by']}` | behind_by=`{report['behind_by']}`",
+              "- `upstream_automation`: `false` (read-only compare)",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(summary) + "\n")
+          PY
+              bash scripts/link-fork-cf-agents.sh --mode detect-drift --fork-dir target-fork --manifest-out out/runtime-manifest.json | tee out/drift.json
+              ;;
+
+            arcade-improve)
+              pip install --quiet "arcade-agent[languages]==0.4.2" || echo "::warning::arcade-agent install skipped"
+              if command -v arcade-agent >/dev/null 2>&1; then
+                arcade-agent --version > out/arcade-version.txt 2>&1 || true
+              fi
+              bash scripts/link-fork-cf-agents.sh --mode selfcheck --fork-dir target-fork --receipt-out out/codegraph-receipt.json | tee out/arcade-improve.json
+              {
+                echo "## cloudflare-agents — arcade-improve"
+                echo ""
+                echo "- Target: \`tuannx/agents/packages/agents/src\` | \`dry_run=$DRY_RUN\`"
+                echo "- Custom gates (hibernation, empty-stream, barrel-cycle) executed."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+
+            bug-fix-scaffold)
+              python3 - <<'PY'
+          import json, os, urllib.request
+          upstream = os.environ["UPSTREAM_REPO"]
+          issue_num = os.environ.get("ISSUE_NUMBER", "").strip()
+          token = os.environ.get("GH_TOKEN", "")
+          headers = {"Accept": "application/vnd.github+json", "User-Agent": "cloudflare-agents-maintainer"}
+          if token:
+              headers["Authorization"] = f"Bearer {token}"
+          url = (
+              f"https://api.github.com/repos/{upstream}/issues/{issue_num}"
+              if issue_num.isdigit()
+              else f"https://api.github.com/repos/{upstream}/issues?state=open&per_page=1&sort=updated"
+          )
+          req = urllib.request.Request(url, headers=headers)
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+          issue = data if isinstance(data, dict) else (data[0] if data else {})
+          lines = [
+              f"## Bug-Fix Scaffold — {upstream}#{issue.get('number', 'n/a')}",
+              "",
+              f"- Title: {issue.get('title', 'No open issues found')}",
+              f"- State: `{issue.get('state', 'unknown')}`",
+              f"- URL: {issue.get('html_url', 'n/a')}",
+              "- Policy: Read-only upstream fetch (`upstream_automation=false`).",
+          ]
+          with open("out/fix-scaffold.md", "w", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+              bash scripts/link-fork-cf-agents.sh --mode selfcheck --fork-dir target-fork --receipt-out out/codegraph-receipt.json | tee out/scaffold-check.json
+              ;;
+
+            self-rebuild-rerun)
+              bash scripts/link-fork-cf-agents.sh --mode detect-drift --fork-dir target-fork --manifest-out out/runtime-manifest.json | tee out/drift.json
+              if [ "$DRY_RUN" = "true" ]; then
+                echo "Dry-run enabled; skipping fork rebuild mutation."
+                cp out/drift.json out/rebuild-report.json
+              else
+                bash scripts/link-fork-cf-agents.sh --mode rebuild-and-rerun --fork-dir target-fork --manifest-out out/runtime-manifest.json | tee out/rebuild-report.json
+              fi
+              {
+                echo "## cloudflare-agents — self-rebuild-rerun"
+                echo ""
+                echo "- \`dry_run=$DRY_RUN\` | \`upstream_automation=false\`"
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+
+            speed-loop)
+              python3 - <<'PY'
+          import json, os, re, urllib.request
+          fork = os.environ["FORK_REPO"]
+          token = os.environ.get("GH_TOKEN", "")
+          headers = {"Accept": "application/vnd.github+json", "User-Agent": "cloudflare-agents-maintainer"}
+          if token:
+              headers["Authorization"] = f"Bearer {token}"
+          req = urllib.request.Request(f"https://api.github.com/repos/{fork}/pulls?state=open&per_page=30", headers=headers)
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              prs = json.loads(resp.read().decode("utf-8"))
+          auto_pat = re.compile(r"^auto/(arcade|fix)-[A-Za-z0-9._-]+$")
+          audited = [
+              {
+                  "number": p.get("number"),
+                  "head_ref": p.get("head", {}).get("ref", ""),
+                  "draft": p.get("draft", False),
+                  "matches_auto_pattern": bool(auto_pat.match(p.get("head", {}).get("ref", ""))),
+              }
+              for p in prs
+          ]
+          report = {
+              "fork_repo": fork,
+              "open_prs": len(prs),
+              "auto_candidates": [a for a in audited if a["matches_auto_pattern"]],
+              "upstream_automation": False,
+              "auto_merge_requested": os.environ.get("AUTO_MERGE", "false") == "true",
+              "dry_run": os.environ.get("DRY_RUN", "true") == "true",
+          }
+          with open("out/speed-loop.json", "w", encoding="utf-8") as fh:
+              json.dump(report, fh, indent=2)
+          print(json.dumps(report, indent=2))
+          summary = [
+              "## cloudflare-agents — speed-loop audit",
+              "",
+              f"- Fork: `{fork}` | open PRs: `{report['open_prs']}` | auto candidates: `{len(report['auto_candidates'])}`",
+              "- `upstream_automation`: `false`",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(summary) + "\n")
+          PY
+              ;;
+          esac
+
+      - name: Upload maintainer output artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cloudflare-agents-maintainer-out
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
