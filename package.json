@@ -13,7 +13,8 @@
     "./workspace-tools": "./src/workspace-tools.ts",
     "./optimizer-agent": "./src/optimizer-agent.ts",
     "./fork-pr-reviewer": "./src/fork-pr-reviewer.ts",
-    "./osm-mcp-server": "./src/osm-mcp-server.ts"
+    "./osm-mcp-server": "./src/osm-mcp-server.ts",
+    "./vitals-ratchet": "./src/vitals-ratchet.ts"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -23,6 +24,7 @@
     "test:bun": "for f in test/*.test.ts; do bun test \"$f\" || exit 1; done",
     "typecheck": "node --experimental-strip-types --check src/*.ts test/*.ts",
     "selfcheck": "node --experimental-strip-types src/cf-agents-maintainer.ts --mode selfcheck",
+    "vitals:ratchet": "node --experimental-strip-types src/vitals-ratchet.ts --baseline triage-state/vitals-baseline.json --out triage-state/vitals.json --min-cache-rate 95.0 --enforce-ratchet",
     "mcp:stdio": "node --experimental-strip-types src/osm-mcp-server.ts"
   }
 }

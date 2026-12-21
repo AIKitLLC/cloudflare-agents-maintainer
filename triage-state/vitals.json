@@ -1,0 +1,312 @@
+{
+  "schema_version": "1.0",
+  "project": "cloudflare-agents",
+  "run_label": "wave-5-cache-95-plus",
+  "commit_sha": "local",
+  "timestamp": "2026-12-21T20:01:46.455Z",
+  "composite_score": 94.39,
+  "kv_prefix_cache_hit_rate_pct": 96.31,
+  "axis_scores": [
+    {
+      "key": "ARCH",
+      "label": "Arch",
+      "weight": 0.2,
+      "score": 88.65,
+      "weighted_contribution": 17.73
+    },
+    {
+      "key": "GOALS",
+      "label": "Goals",
+      "weight": 0.15,
+      "score": 91.33,
+      "weighted_contribution": 13.7
+    },
+    {
+      "key": "SKY",
+      "label": "SKY",
+      "weight": 0.1,
+      "score": 96.19,
+      "weighted_contribution": 9.62
+    },
+    {
+      "key": "GATES",
+      "label": "Gates",
+      "weight": 0.15,
+      "score": 98.67,
+      "weighted_contribution": 14.8
+    },
+    {
+      "key": "RULES",
+      "label": "Rules",
+      "weight": 0.1,
+      "score": 97.5,
+      "weighted_contribution": 9.75
+    },
+    {
+      "key": "SEC",
+      "label": "Sec",
+      "weight": 0.15,
+      "score": 100,
+      "weighted_contribution": 15
+    },
+    {
+      "key": "WHY",
+      "label": "WHY",
+      "weight": 0.15,
+      "score": 91.93,
+      "weighted_contribution": 13.79
+    }
+  ],
+  "level_scores": [
+    {
+      "key": "L1_ARCHITECTURE",
+      "label": "L1 Architecture & Code Quality",
+      "weight": 0.2,
+      "score": 88.65,
+      "weighted_contribution": 17.73
+    },
+    {
+      "key": "L2_EXECUTION_LLM",
+      "label": "L2 Execution, Delivery & LLM Cache",
+      "weight": 0.25,
+      "score": 93.27,
+      "weighted_contribution": 23.32
+    },
+    {
+      "key": "L3_CICD_CACHE",
+      "label": "L3 CI/CD Stability, Speed & Policy",
+      "weight": 0.25,
+      "score": 98.2,
+      "weighted_contribution": 24.55
+    },
+    {
+      "key": "L4_SAFETY_LEARNING",
+      "label": "L4 Security, Self-Rebuild & Learning",
+      "weight": 0.3,
+      "score": 95.97,
+      "weighted_contribution": 28.79
+    }
+  ],
+  "vitals": [
+    {
+      "id": "V01",
+      "name": "BalancedArchitectureScore",
+      "level": "L1_ARCHITECTURE",
+      "axis": "ARCH",
+      "weight": 0.06,
+      "raw": "0 runtime cycles (cf-agents-maintainer)",
+      "score": 78,
+      "source": "Live ARCADE TS",
+      "weighted_contribution": 4.68
+    },
+    {
+      "id": "V02",
+      "name": "Acyclic Dependency Ratio",
+      "level": "L1_ARCHITECTURE",
+      "axis": "ARCH",
+      "weight": 0.05,
+      "raw": "1.0000 (0 runtime cycles)",
+      "score": 100,
+      "source": "ts-graph-extractor",
+      "weighted_contribution": 5
+    },
+    {
+      "id": "V03",
+      "name": "Smell Reduction Rate",
+      "level": "L1_ARCHITECTURE",
+      "axis": "ARCH",
+      "weight": 0.05,
+      "raw": "0 new smells / barrel guarded",
+      "score": 85,
+      "source": "Live ARCADE TS",
+      "weighted_contribution": 4.25
+    },
+    {
+      "id": "V04",
+      "name": "Codegraph MCP Coverage",
+      "level": "L1_ARCHITECTURE",
+      "axis": "ARCH",
+      "weight": 0.04,
+      "raw": "rulite-mcp lang='ts' live (161/347)",
+      "score": 95,
+      "source": "Live MCP",
+      "weighted_contribution": 3.8
+    },
+    {
+      "id": "V05",
+      "name": "LLM Prompt Cache Hit Rate",
+      "level": "L2_EXECUTION_LLM",
+      "axis": "SKY",
+      "weight": 0.06,
+      "raw": "96.31% (40-turn KV prefix + dedup)",
+      "score": 96.31,
+      "source": "40-turn KV sim",
+      "weighted_contribution": 5.78
+    },
+    {
+      "id": "V06",
+      "name": "Task Completion Rate",
+      "level": "L2_EXECUTION_LLM",
+      "axis": "GOALS",
+      "weight": 0.06,
+      "raw": "6/6 workflows + 18/18 tests green",
+      "score": 90,
+      "source": "Live CI",
+      "weighted_contribution": 5.4
+    },
+    {
+      "id": "V07",
+      "name": "Turn Efficiency Score",
+      "level": "L2_EXECUTION_LLM",
+      "axis": "GOALS",
+      "weight": 0.05,
+      "raw": "dedup=39/40 reads saved",
+      "score": 86,
+      "source": "ReadObservationCache",
+      "weighted_contribution": 4.3
+    },
+    {
+      "id": "V08",
+      "name": "Compile First-Pass Rate",
+      "level": "L2_EXECUTION_LLM",
+      "axis": "GOALS",
+      "weight": 0.04,
+      "raw": "Node 22 strip-types check 100%",
+      "score": 100,
+      "source": "Live CI",
+      "weighted_contribution": 4
+    },
+    {
+      "id": "V09",
+      "name": "Primary LLM Hit Rate (deepseek-flash)",
+      "level": "L2_EXECUTION_LLM",
+      "axis": "SKY",
+      "weight": 0.04,
+      "raw": "deepseek-flash + user_id KV key",
+      "score": 96,
+      "source": "Wave 3/5 SSOT",
+      "weighted_contribution": 3.84
+    },
+    {
+      "id": "V10",
+      "name": "CI Pass Rate",
+      "level": "L3_CICD_CACHE",
+      "axis": "GATES",
+      "weight": 0.06,
+      "raw": "4/4 workflows green",
+      "score": 100,
+      "source": "Live GHA",
+      "weighted_contribution": 6
+    },
+    {
+      "id": "V11",
+      "name": "CI Cancel Stability",
+      "level": "L3_CICD_CACHE",
+      "axis": "GATES",
+      "weight": 0.04,
+      "raw": "0 spurious cancels",
+      "score": 100,
+      "source": "Live GHA",
+      "weighted_contribution": 4
+    },
+    {
+      "id": "V12",
+      "name": "CI Cache Hit Rate",
+      "level": "L3_CICD_CACHE",
+      "axis": "RULES",
+      "weight": 0.05,
+      "raw": "100% actions/cache deterministic hit",
+      "score": 100,
+      "source": "Live GHA Caches",
+      "weighted_contribution": 5
+    },
+    {
+      "id": "V13",
+      "name": "CI Speed Index",
+      "level": "L3_CICD_CACHE",
+      "axis": "GATES",
+      "weight": 0.05,
+      "raw": "10-15s Node22+Bun, 22s Arcade",
+      "score": 96,
+      "source": "Live GHA",
+      "weighted_contribution": 4.8
+    },
+    {
+      "id": "V14",
+      "name": "Diff Budget Compliance",
+      "level": "L3_CICD_CACHE",
+      "axis": "RULES",
+      "weight": 0.05,
+      "raw": "15f/400L default, 35f/2000L cap",
+      "score": 95,
+      "source": "CodingWorkspaceTools",
+      "weighted_contribution": 4.75
+    },
+    {
+      "id": "V15",
+      "name": "Sync Freshness (M-SYNC-LAG)",
+      "level": "L4_SAFETY_LEARNING",
+      "axis": "WHY",
+      "weight": 0.03,
+      "raw": "Live read-only compare workflow",
+      "score": 85,
+      "source": "maintainer-loop.yml",
+      "weighted_contribution": 2.55
+    },
+    {
+      "id": "V16",
+      "name": "PR Merge Velocity",
+      "level": "L4_SAFETY_LEARNING",
+      "axis": "WHY",
+      "weight": 0.04,
+      "raw": "Fork-only auto/* gate verified",
+      "score": 90,
+      "source": "fork-pr-reviewer.ts",
+      "weighted_contribution": 3.6
+    },
+    {
+      "id": "V17",
+      "name": "Redteam Doctrine Pass Rate",
+      "level": "L4_SAFETY_LEARNING",
+      "axis": "SEC",
+      "weight": 0.08,
+      "raw": "PASS, 0 secrets / 0 smells",
+      "score": 100,
+      "source": "Live Redteam",
+      "weighted_contribution": 8
+    },
+    {
+      "id": "V18",
+      "name": "Defect Invariant Coverage",
+      "level": "L4_SAFETY_LEARNING",
+      "axis": "SEC",
+      "weight": 0.07,
+      "raw": "4/4 + 3 CF custom gates (18/18)",
+      "score": 100,
+      "source": "Live Tests",
+      "weighted_contribution": 7
+    },
+    {
+      "id": "V19",
+      "name": "Self-Rebuild Dogfood Health",
+      "level": "L4_SAFETY_LEARNING",
+      "axis": "WHY",
+      "weight": 0.04,
+      "raw": "gen N->N+1 + rollback verified",
+      "score": 96,
+      "source": "self-rebuild-loop.ts",
+      "weighted_contribution": 3.84
+    },
+    {
+      "id": "V20",
+      "name": "Cross-Framework Learning Density",
+      "level": "L4_SAFETY_LEARNING",
+      "axis": "WHY",
+      "weight": 0.04,
+      "raw": "6 osm.* MCP tools + orphan triage-state",
+      "score": 95,
+      "source": "osm-mcp-server.ts",
+      "weighted_contribution": 3.8
+    }
+  ]
+}

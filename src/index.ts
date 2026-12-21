@@ -23,3 +23,4 @@ export * from "./optimizer-agent.ts";
 export * from "./fork-pr-reviewer.ts";
 export * from "./osm-mcp-server.ts";
 export * from "./cf-agents-maintainer.ts";
+export * from "./vitals-ratchet.ts";

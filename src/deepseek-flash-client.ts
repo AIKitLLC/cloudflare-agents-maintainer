@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import crypto from "node:crypto";
+
 export const DEEPSEEK_PROVIDER_NAME = "deepseek";
 export const DEEPSEEK_DEFAULT_BASE_URL = "https://api.deepseek.com/v1";
 export const DEEPSEEK_DEFAULT_MODEL = "deepseek-flash";
@@ -21,11 +23,20 @@ export const DEEPSEEK_DEFAULT_MODEL_CHAIN = ["deepseek-flash"] as const;
 export const DEEPSEEK_API_KEY_ENVS = ["DEEPSEEK_API_KEY"] as const;
 export const DEEPSEEK_MODELS_ENV = "OSM_DEEPSEEK_MODELS";
 export const DEEPSEEK_MAX_OUTPUT_TOKENS = 262_144;
+export const DEFAULT_CACHE_ROUTING_KEY = "osm-cloudflare-agents";
 
 export const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 export const OPENROUTER_DEFAULT_MODEL = "openrouter/free";
 export const GEMINI_DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const GEMINI_DEFAULT_MODEL = "gemini-2.5-flash";
+
+export interface LlmTokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  promptCacheHitTokens: number;
+  promptCacheMissTokens: number;
+  promptCacheHitRatePct: number;
+}
 
 export interface LlmEndpointConfig {
   provider: "deepseek" | "openrouter" | "gemini";
@@ -66,6 +77,7 @@ export interface DeepSeekCompletionRequest {
   user: string;
   maxTokens?: number;
   temperature?: number;
+  cacheRoutingKey?: string;
 }
 
 export interface DeepSeekCompletionResponse {
@@ -74,6 +86,116 @@ export interface DeepSeekCompletionResponse {
   text: string;
   status: number;
   attempts: number;
+  usage: LlmTokenUsage | null;
+}
+
+export function parseLlmTokenUsage(raw: Record<string, unknown> | null | undefined): LlmTokenUsage | null {
+  if (!raw || typeof raw !== "object") return null;
+  const usage = (raw.usage && typeof raw.usage === "object"
+    ? (raw.usage as Record<string, unknown>)
+    : null);
+  const gemMeta = (raw.usageMetadata && typeof raw.usageMetadata === "object"
+    ? (raw.usageMetadata as Record<string, unknown>)
+    : null);
+
+  let promptTokens = 0;
+  let completionTokens = 0;
+  let hitTokens = 0;
+  let missTokens = 0;
+
+  if (usage) {
+    promptTokens = Number(usage.prompt_tokens ?? 0) || 0;
+    completionTokens = Number(usage.completion_tokens ?? 0) || 0;
+    const details =
+      usage.prompt_tokens_details && typeof usage.prompt_tokens_details === "object"
+        ? (usage.prompt_tokens_details as Record<string, unknown>)
+        : null;
+    if (typeof usage.prompt_cache_hit_tokens === "number") {
+      hitTokens = Math.max(0, usage.prompt_cache_hit_tokens);
+      missTokens =
+        typeof usage.prompt_cache_miss_tokens === "number"
+          ? Math.max(0, usage.prompt_cache_miss_tokens)
+          : Math.max(0, promptTokens - hitTokens);
+    } else if (details && typeof details.cached_tokens === "number") {
+      hitTokens = Math.max(0, details.cached_tokens);
+      missTokens = Math.max(0, promptTokens - hitTokens);
+    } else {
+      missTokens = promptTokens;
+    }
+  } else if (gemMeta) {
+    promptTokens = Number(gemMeta.promptTokenCount ?? 0) || 0;
+    completionTokens = Number(gemMeta.candidatesTokenCount ?? 0) || 0;
+    hitTokens = Math.max(0, Number(gemMeta.cachedContentTokenCount ?? 0) || 0);
+    missTokens = Math.max(0, promptTokens - hitTokens);
+  } else {
+    return null;
+  }
+
+  const total = hitTokens + missTokens;
+  const rate = total > 0 ? Number(((hitTokens / total) * 100).toFixed(2)) : 0;
+  return {
+    promptTokens,
+    completionTokens,
+    promptCacheHitTokens: hitTokens,
+    promptCacheMissTokens: missTokens,
+    promptCacheHitRatePct: rate,
+  };
+}
+
+/**
+ * Immutable static prefix placed at the front of every turn so DeepSeek KV-cache
+ * hits remain >= 95% across long multi-turn runs.
+ */
+export function buildImmutableSystemPrefix(repoSlug: string, staticInstructions: string): string {
+  return [
+    `# OSS Maintainer Agent — ${repoSlug}`,
+    "You are an autonomous TypeScript maintainer operating inside a sandboxed fork worktree.",
+    "Upstream is read-only. Never write secrets or break Agent hibernation/barrel invariants.",
+    "",
+    "## Static Output Contract (do not repeat in dynamic tail)",
+    'Return strictly ONE raw JSON object: {"calls":[{"tool":"...","args":{}}],"finish":false,"summary":"..."}',
+    "",
+    "## Repository Instructions",
+    staticInstructions.trim(),
+  ].join("\n");
+}
+
+/**
+ * Ultra-compact 1-line dynamic turn cursor kept in the uncached prompt tail.
+ */
+export function renderCompactTurnCursor(
+  turn: number,
+  maxTurns: number,
+  editsApplied: number,
+  maxFiles: number,
+  flag?: string,
+): string {
+  const suffix = flag ? ` | ${flag}` : "";
+  return `Turn ${turn}/${maxTurns} | edits=${editsApplied}/${maxFiles}${suffix}`;
+}
+
+/**
+ * Tracks unchanged file-read observations per task so identical multi-KB reads
+ * emitted in an earlier turn K collapse to a 1-line cache reference pointer.
+ */
+export class ReadObservationCache {
+  private readonly seen = new Map<string, { digest: string; turn: number }>();
+
+  record(filePath: string, content: string, turn: number): { text: string; deduplicated: boolean; savedBytes: number } {
+    const digest = crypto.createHash("sha256").update(content).digest("hex").slice(0, 16);
+    const prev = this.seen.get(filePath);
+    if (prev && prev.digest === digest) {
+      const ref = `[cache-ref: ${filePath} unchanged since Turn ${prev.turn}]`;
+      const savedBytes = Math.max(0, Buffer.byteLength(content, "utf8") - Buffer.byteLength(ref, "utf8"));
+      return { text: ref, deduplicated: true, savedBytes };
+    }
+    this.seen.set(filePath, { digest, turn });
+    return { text: content, deduplicated: false, savedBytes: 0 };
+  }
+
+  invalidate(filePath: string): void {
+    this.seen.delete(filePath);
+  }
 }
 
 export class DeepSeekFlashError extends Error {
@@ -309,6 +431,9 @@ export class DeepSeekFlashClient {
       if (typeof req.temperature === "number") {
         body.temperature = req.temperature;
       }
+      if (ep.provider === "deepseek") {
+        body.user_id = req.cacheRoutingKey ?? DEFAULT_CACHE_ROUTING_KEY;
+      }
       // Strictly omit `response_format` on DeepSeek Flash to avoid U+0020 space-replacement.
 
       try {
@@ -325,7 +450,7 @@ export class DeepSeekFlashClient {
           errors.push(`${ep.provider}/${ep.model}: HTTP ${res.status}`);
           continue;
         }
-        const json = (await res.json()) as {
+        const json = (await res.json()) as Record<string, unknown> & {
           choices?: Array<{ message?: { content?: string } }>;
         };
         const content = json.choices?.[0]?.message?.content;
@@ -339,6 +464,7 @@ export class DeepSeekFlashClient {
           text: content,
           status: res.status,
           attempts,
+          usage: parseLlmTokenUsage(json),
         };
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
