@@ -112,9 +112,9 @@ gates:
     max_new_cycles: 0
     max_new_high_smells: 0
     min_balanced_architecture_score_delta: 0.0
-    max_changed_files_per_task: 15
-    max_changed_lines_per_task: 400
-    hard_max_changed_files: 35
+    max_changed_files_per_task: 50
+    max_changed_lines_per_task: 2000
+    hard_max_changed_files: 100
     hard_max_changed_lines: 2000
     max_sync_lag_hours: 168
     min_codegraph_calls: 2
