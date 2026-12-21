@@ -74,6 +74,7 @@ jobs:
           triggers = loop_wf.get("on", loop_wf.get(True, {}))
           assert list(triggers.keys()) == ["workflow_dispatch"], f"Unexpected triggers: {triggers}"
           assert "schedule" not in loop_text and "cron:" not in loop_text
-          assert "${{ inputs." not in loop_text.split("run:", 1)[-1], "Unsafe inputs interpolation in run block"
+          forbidden_expr = "${" + "{ inputs."
+          assert forbidden_expr not in loop_text.split("run:", 1)[-1], "Unsafe inputs interpolation in run block"
           print("governance & config validation OK")
           PY
