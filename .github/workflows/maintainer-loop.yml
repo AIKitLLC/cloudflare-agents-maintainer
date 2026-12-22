@@ -36,6 +36,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cloudflare-agents-maintainer-loop-${{ inputs.mode || 'default' }}
+  cancel-in-progress: false
+
 jobs:
   run-maintainer:
     name: Run cloudflare-agents maintainer loop
@@ -51,13 +55,14 @@ jobs:
       UPSTREAM_REPO: cloudflare/agents
       FORK_REPO: AIKitLLC/agents
       SELF_REPO: AIKitLLC/cloudflare-agents-maintainer
-      GH_TOKEN: ${{ github.token }}
       DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       OSM_GITHUB_APP_ID: ${{ secrets.OSM_GITHUB_APP_ID }}
       OSM_GITHUB_APP_INSTALLATION_ID: ${{ secrets.OSM_GITHUB_APP_INSTALLATION_ID }}
       OSM_GITHUB_APP_PRIVATE_KEY: ${{ secrets.OSM_GITHUB_APP_PRIVATE_KEY }}
+      HAS_OSM_APP_ID: ${{ secrets.OSM_GITHUB_APP_ID != '' }}
+      HAS_OSM_APP_KEY: ${{ secrets.OSM_GITHUB_APP_PRIVATE_KEY != '' }}
     steps:
       - name: Checkout maintainer repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -65,11 +70,24 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
+      - name: Mint optional GitHub App token (cross-repo fork write)
+        id: app-token
+        if: env.HAS_OSM_APP_ID == 'true' && env.HAS_OSM_APP_KEY == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.OSM_GITHUB_APP_ID }}
+          private-key: ${{ secrets.OSM_GITHUB_APP_PRIVATE_KEY }}
+          owner: AIKitLLC
+          repositories: |
+            agents
+            cloudflare-agents-maintainer
+
       - name: Checkout target fork (AIKitLLC/agents)
         if: inputs.mode != 'selfcheck' && inputs.mode != 'dogfood-self'
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: AIKitLLC/agents
+          token: ${{ steps.app-token.outputs.token || github.token }}
           path: target-fork
           persist-credentials: false
           fetch-depth: 1
@@ -99,6 +117,9 @@ jobs:
           key: rulite-mcp-${{ runner.os }}-7e9bfc6a3356453265ead1b7b2fad75976d48582
 
       - name: Execute selected maintainer mode
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
         run: |
           set -euo pipefail
           mkdir -p out
