@@ -119,22 +119,36 @@ test("CodingWorkspaceTools enforces path jail, hibernation guard, protected hubs
   }
 });
 
-test("WorkspaceToolbeltExtensions enforces command allowlist, parses issues read-only, and blocks upstream PRs", async () => {
+test("WorkspaceToolbeltExtensions enforces exact command allowlist, parses issues read-only, and blocks upstream PRs", async () => {
   const dir = makeTempDir("cf-ws-ext-");
   try {
     const tools = new CodingWorkspaceTools(dir);
     const ext = new WorkspaceToolbeltExtensions(tools);
 
-    // Safe allowlisted command runs cleanly
-    const okCmd = ext.runBuildAndTest(["node", "-e", "console.log('ok')"]);
+    // writeFile creates and overwrites with guards
+    const w1 = tools.writeFile("src/example.ts", "export const x = 1;\n");
+    assert.equal(w1.ok, true, w1.output);
+    const w2 = tools.writeFile("src/example.ts", "export const x = 2;\n");
+    assert.equal(w2.ok, true, w2.output);
+    assert.equal(fs.readFileSync(path.join(dir, "src/example.ts"), "utf8"), "export const x = 2;\n");
+    assert.equal(
+      tools.writeFile(
+        "src/bad.ts",
+        "export class BadAgent extends Agent { constructor() { super(); return this.messages.length; } }",
+      ).ok,
+      false,
+    );
+
+    // Exact allowlisted command kind runs cleanly
+    const okCmd = ext.runBuildAndTest("node:version");
     assert.equal(okCmd.ok, true, okCmd.output);
     assert.equal(okCmd.exitCode, 0);
-    assert.ok(okCmd.output.includes("ok"));
+    assert.ok(okCmd.output.startsWith("v"));
 
-    // Non-allowlisted binary and forbidden patterns blocked
-    assert.equal(ext.runBuildAndTest(["curl", "https://example.com"]).ok, false);
-    assert.equal(ext.runBuildAndTest(["npx", "wrangler", "deploy"]).ok, false);
-    assert.equal(ext.runBuildAndTest(["node", "-e", "1; echo hi"]).ok, false);
+    // Arbitrary binaries/commands are rejected fail-closed
+    assert.equal(ext.runBuildAndTest("curl https://example.com").ok, false);
+    assert.equal(ext.runBuildAndTest("npx wrangler deploy").ok, false);
+    assert.equal(ext.runBuildAndTest("node -e console.log(1)").ok, false);
 
     // Read-only fetchOpenIssues filters out PR objects cleanly
     const issuesRes = await ext.fetchOpenIssues(UPSTREAM_REPO, {

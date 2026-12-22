@@ -301,6 +301,33 @@ export class CodingWorkspaceTools {
     }
   }
 
+  writeFile(relPath: string, content: string): ToolResult {
+    try {
+      const { abs, rel } = this.resolveJailedPath(relPath, true);
+      const guardErr = this.checkWriteGuards(rel, content);
+      if (guardErr) return { ok: false, output: guardErr };
+      const existed = fs.existsSync(abs);
+      const previous = existed ? fs.readFileSync(abs, "utf8") : null;
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, content, "utf8");
+      const cycleErr = this.checkBarrelCycleGuard();
+      if (cycleErr) {
+        if (previous !== null) {
+          fs.writeFileSync(abs, previous, "utf8");
+        } else {
+          fs.rmSync(abs, { force: true });
+        }
+        return { ok: false, output: cycleErr };
+      }
+      return {
+        ok: true,
+        output: `${existed ? "Overwrote" : "Created"} ${rel} (${content.split("\n").length} lines)`,
+      };
+    } catch (err) {
+      return { ok: false, output: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
   deleteFile(relPath: string): ToolResult {
     try {
       const { abs, rel } = this.resolveJailedPath(relPath, true);
@@ -470,22 +497,28 @@ export interface BranchCommitPrResult extends ToolResult {
   prUrl?: string;
 }
 
-const ALLOWED_BUILD_BINARIES = new Set([
-  "npm",
-  "pnpm",
-  "node",
-  "bun",
-  "npx",
-  "git",
-  "bash",
-]);
+export const ALLOWED_BUILD_COMMANDS = {
+  typecheck: ["npm", "run", "typecheck"],
+  test: ["npm", "test"],
+  "test:bun": ["npm", "run", "test:bun"],
+  selfcheck: ["npm", "run", "selfcheck"],
+  "vitals:ratchet": ["npm", "run", "vitals:ratchet"],
+  "agents:build": ["pnpm", "--filter", "agents", "build"],
+  "agents:check": ["pnpm", "run", "check"],
+  "agents:test:chat": [
+    "pnpm",
+    "--filter",
+    "agents",
+    "exec",
+    "vitest",
+    "--run",
+    "--project",
+    "chat",
+  ],
+  "node:version": ["node", "--version"],
+} as const satisfies Record<string, readonly string[]>;
 
-const FORBIDDEN_CMD_PATTERNS = [
-  /[;&|`$<>]/,
-  /\bwrangler\s+(deploy|login|secret|d1|r2|publish|delete)\b/i,
-  /\bgit\s+push\b/i,
-  /\brm\s+-rf\b/i,
-];
+export type BuildCommandKind = keyof typeof ALLOWED_BUILD_COMMANDS;
 
 const SAFE_BRANCH_PATTERN =
   /^(auto\/(arcade|fix)-[A-Za-z0-9._-]+|(feat|fix)\/[A-Za-z0-9._-]+)$/;
@@ -551,32 +584,24 @@ export class WorkspaceToolbeltExtensions {
   }
 
   /**
-   * Executes a bounded, allowlisted build/test command (no shell, scrubbed env).
+   * Executes an exact allowlisted build/test command kind (no shell, no arbitrary args, scrubbed env).
    */
   runBuildAndTest(
-    args: string[],
+    kind: string,
     options?: { timeoutMs?: number; maxOutputChars?: number },
   ): BuildTestResult {
-    const command = args.join(" ").trim();
-    if (args.length === 0 || !ALLOWED_BUILD_BINARIES.has(args[0])) {
+    const trimmed = kind.trim();
+    if (!Object.hasOwn(ALLOWED_BUILD_COMMANDS, trimmed)) {
       return {
         ok: false,
         exitCode: null,
-        command,
-        output: `COMMAND GUARD: binary '${args[0] ?? ""}' is not allowlisted`,
+        command: trimmed,
+        output: `COMMAND GUARD: command kind '${trimmed}' is not allowlisted (allowed: ${Object.keys(ALLOWED_BUILD_COMMANDS).join(", ")})`,
       };
     }
-    for (const pattern of FORBIDDEN_CMD_PATTERNS) {
-      if (pattern.test(command)) {
-        return {
-          ok: false,
-          exitCode: null,
-          command,
-          output: `COMMAND GUARD: forbidden command pattern matched in '${command}'`,
-        };
-      }
-    }
-    const res = spawnSync(args[0], args.slice(1), {
+    const spec = ALLOWED_BUILD_COMMANDS[trimmed as BuildCommandKind];
+    const command = spec.join(" ");
+    const res = spawnSync(spec[0], [...spec.slice(1)], {
       cwd: this.tools.repoRoot,
       env: scrubEnvironment(),
       encoding: "utf8",
