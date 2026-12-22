@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-export const FORK_REPO = "tuannx/agents";
+export const FORK_REPO = "AIKitLLC/agents";
+export const SELF_REPO = "AIKitLLC/cloudflare-agents-maintainer";
 export const UPSTREAM_REPO = "cloudflare/agents";
+export const ALLOWED_PR_REPOS = [FORK_REPO, SELF_REPO] as const;
 
 export const VITAL_GATES = [
   "GATE-BUILD-TEST",

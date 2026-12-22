@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and binds the tuannx/agents fork checkout (CF_AGENTS_FORK_DIR) for self-dogfooding.
+# Builds and binds the AIKitLLC/agents fork checkout (CF_AGENTS_FORK_DIR) for self-dogfooding.
 # Supports drift detection, gen N -> N+1 rebuild/re-run, and live rul-codegraph MCP checks.
 #
 # Usage:

@@ -1,6 +1,6 @@
 # cloudflare-agents-maintainer
 
-Standalone, zero-dependency TypeScript (Node 22 + Bun) self-dogfooding OSS maintainer agent for **`cloudflare/agents` ↔ `tuannx/agents`**.
+Standalone, zero-dependency TypeScript (Node 22 + Bun) self-dogfooding OSS maintainer agent for **`cloudflare/agents` ↔ `AIKitLLC/agents`**.
 
 Built with native Cloudflare Agents SDK idioms (`Agent` / `AIChatAgent` hibernation symmetry, `onChatRecovery`, `MCPClientManager`-style tool routing), `rul-codegraph` MCP (`rulite-mcp` with `lang: "ts"`), DeepSeek Flash (`deepseek-flash` default with OpenRouter/Gemini fallback), and strict upstream read-only governance (`upstream_automation: false`).
 

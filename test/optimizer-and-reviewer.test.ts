@@ -27,7 +27,12 @@ import {
   VITAL_GATES,
   evaluateForkPrAutoMerge,
 } from "../src/fork-pr-reviewer.ts";
-import { CfAgentsCodeOptimizerAgent } from "../src/optimizer-agent.ts";
+import {
+  CF_AGENTS_ANTI_PATTERNS,
+  CfAgentsCodeOptimizerAgent,
+  DEFAULT_MAX_STAGNANT_ATTEMPTS,
+  buildCfAgentsSystemPrefix,
+} from "../src/optimizer-agent.ts";
 import { CodingWorkspaceTools } from "../src/workspace-tools.ts";
 
 function allPassingGates(): Record<string, boolean> {
@@ -131,4 +136,52 @@ test("evaluateForkPrAutoMerge allows 100% green fork auto/arcade-* PR and blocks
   });
   assert.equal(blocked.eligibleForAutoMerge, false);
   assert.ok(blocked.missingOrFailedGates.includes("GATE-CUSTOM-CF-HIBERNATION-SYMMETRY"));
+  assert.equal(FORK_REPO, "AIKitLLC/agents");
+});
+
+test("CfAgentsCodeOptimizerAgent enforces AP-01..AP-05 prefix, stagnation early-stop, and target rotation", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cf-opt-stag-"));
+  try {
+    fs.mkdirSync(path.join(dir, "packages/agents/src/chat"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "packages/agents/src/streams"), { recursive: true });
+    const tools = new CodingWorkspaceTools(dir, { allowedPackagePrefix: "packages/agents/src" });
+    const agent = new CfAgentsCodeOptimizerAgent(tools);
+
+    const prefix = buildCfAgentsSystemPrefix(FORK_REPO);
+    assert.equal(CF_AGENTS_ANTI_PATTERNS.length, 5);
+    for (const ap of CF_AGENTS_ANTI_PATTERNS) {
+      assert.ok(prefix.includes(ap.slice(0, 5)));
+    }
+    assert.equal(DEFAULT_MAX_STAGNANT_ATTEMPTS, 3);
+
+    const report = await agent.run({
+      taskId: "opt-stag-1",
+      mode: "arcade-improve",
+      targetSubtree: "packages/agents/src/chat",
+      targets: ["packages/agents/src/chat", "packages/agents/src/streams"],
+      maxTurns: 6,
+      maxStagnantAttempts: 3,
+      planner: (_turn, _history, ctx) => {
+        if (ctx.activeSubtree.endsWith("/chat")) {
+          // Simulate 3 stagnant non-improving attempts -> must early-stop & rotate!
+          return { calls: [], improved: false };
+        }
+        return { calls: [], improved: true, finish: true, summary: "streams improved" };
+      },
+    });
+
+    assert.equal(report.stoppedByStagnation, true);
+    assert.deepEqual(report.targetsAttempted, [
+      "packages/agents/src/chat",
+      "packages/agents/src/streams",
+    ]);
+    assert.deepEqual(report.rotatedTargets, ["packages/agents/src/streams"]);
+    assert.equal(report.diagnoses[0].stoppedByStagnation, true);
+    assert.equal(report.diagnoses[0].turnsExecuted, 3);
+    assert.equal(report.diagnoses[1].improved, true);
+    assert.equal(report.finished, true);
+    assert.ok(report.lessons.some((l) => l.lesson_id === "LESSON-CF-STAGNATION-ROTATION"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

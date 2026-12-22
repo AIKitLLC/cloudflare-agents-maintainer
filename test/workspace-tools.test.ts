@@ -19,7 +19,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { CodingWorkspaceTools } from "../src/workspace-tools.ts";
+import { FORK_REPO, SELF_REPO, UPSTREAM_REPO } from "../src/fork-pr-reviewer.ts";
+import {
+  CodingWorkspaceTools,
+  WorkspaceToolbeltExtensions,
+  buildDeliverablePrBody,
+} from "../src/workspace-tools.ts";
 
 function makeTempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -109,6 +114,103 @@ test("CodingWorkspaceTools enforces path jail, hibernation guard, protected hubs
       fs.readFileSync(path.join(dir, "packages/agents/src/leaf.ts"), "utf8"),
       "export const leaf = 1;\n",
     );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("WorkspaceToolbeltExtensions enforces command allowlist, parses issues read-only, and blocks upstream PRs", async () => {
+  const dir = makeTempDir("cf-ws-ext-");
+  try {
+    const tools = new CodingWorkspaceTools(dir);
+    const ext = new WorkspaceToolbeltExtensions(tools);
+
+    // Safe allowlisted command runs cleanly
+    const okCmd = ext.runBuildAndTest(["node", "-e", "console.log('ok')"]);
+    assert.equal(okCmd.ok, true, okCmd.output);
+    assert.equal(okCmd.exitCode, 0);
+    assert.ok(okCmd.output.includes("ok"));
+
+    // Non-allowlisted binary and forbidden patterns blocked
+    assert.equal(ext.runBuildAndTest(["curl", "https://example.com"]).ok, false);
+    assert.equal(ext.runBuildAndTest(["npx", "wrangler", "deploy"]).ok, false);
+    assert.equal(ext.runBuildAndTest(["node", "-e", "1; echo hi"]).ok, false);
+
+    // Read-only fetchOpenIssues filters out PR objects cleanly
+    const issuesRes = await ext.fetchOpenIssues(UPSTREAM_REPO, {
+      limit: 5,
+      fetcher: async () =>
+        new Response(
+          JSON.stringify([
+            { number: 4054, title: "seen[] retention", state: "open", html_url: "https://example.com/4054", labels: [{ name: "bug" }] },
+            { number: 4057, title: "PR item", state: "open", html_url: "https://example.com/4057", pull_request: {} },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    });
+    assert.equal(issuesRes.ok, true);
+    assert.equal(issuesRes.issues.length, 1);
+    assert.equal(issuesRes.issues[0].number, 4054);
+    assert.deepEqual(issuesRes.issues[0].labels, ["bug"]);
+
+    // Deliverable PR body includes 7 Mandatory Axes & 20-Vital Scorecard
+    const body = buildDeliverablePrBody({
+      targetRepo: FORK_REPO,
+      issueRef: "cloudflare/agents#4054",
+      branch: "auto/fix-4054",
+      title: "fix: compact seen chunks",
+      why: "Avoid OOM on large tool-input streams",
+      sky: "DeepSeek Flash KV cache >=95%",
+      goals: "Drop retained heap",
+      rules: "50f/2000L budget",
+      gates: "All 12+2+3 pass",
+      arch: "Zero new cycles",
+      sec: "Zero secrets",
+      vitalsBefore: 84.93,
+      vitalsAfter: 94.39,
+      v05CachePct: 96.31,
+      v12CiCachePct: 100.0,
+    });
+    assert.ok(body.includes("Seven Mandatory Axes"));
+    assert.ok(body.includes("20-Vital Scorecard"));
+    assert.ok(body.includes("+9.46"));
+    assert.ok(body.includes("96.31%"));
+
+    // Upstream cloudflare/agents is ALWAYS refused
+    const blockedUpstream = ext.createBranchCommitPr({
+      targetRepo: UPSTREAM_REPO,
+      branch: "auto/fix-4054",
+      commitMessage: "nope",
+      title: "nope",
+      body,
+      dryRun: true,
+    });
+    assert.equal(blockedUpstream.ok, false);
+    assert.equal(blockedUpstream.allowed, false);
+
+    // Owned fork AIKitLLC/agents and self repo are allowed in dryRun
+    const forkDry = ext.createBranchCommitPr({
+      targetRepo: FORK_REPO,
+      branch: "auto/fix-4054",
+      commitMessage: "fix",
+      title: "fix",
+      body,
+      dryRun: true,
+    });
+    assert.equal(forkDry.ok, true);
+    assert.equal(forkDry.allowed, true);
+    assert.equal(forkDry.dryRun, true);
+
+    const selfDry = ext.createBranchCommitPr({
+      targetRepo: SELF_REPO,
+      branch: "feat/self-improve",
+      commitMessage: "chore",
+      title: "chore",
+      body,
+      dryRun: true,
+    });
+    assert.equal(selfDry.ok, true);
+    assert.equal(selfDry.allowed, true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -15,6 +15,7 @@ on:
           - bug-fix-scaffold
           - self-rebuild-rerun
           - speed-loop
+          - dogfood-self
       issue_number:
         description: "Optional upstream cloudflare/agents issue number for bug-fix-scaffold"
         type: string
@@ -48,7 +49,8 @@ jobs:
       DRY_RUN: ${{ inputs.dry_run }}
       AUTO_MERGE: ${{ inputs.auto_merge }}
       UPSTREAM_REPO: cloudflare/agents
-      FORK_REPO: tuannx/agents
+      FORK_REPO: AIKitLLC/agents
+      SELF_REPO: AIKitLLC/cloudflare-agents-maintainer
       GH_TOKEN: ${{ github.token }}
       DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -63,11 +65,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - name: Checkout target fork (tuannx/agents)
-        if: inputs.mode != 'selfcheck'
+      - name: Checkout target fork (AIKitLLC/agents)
+        if: inputs.mode != 'selfcheck' && inputs.mode != 'dogfood-self'
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          repository: tuannx/agents
+          repository: AIKitLLC/agents
           path: target-fork
           persist-credentials: false
           fetch-depth: 1
@@ -78,13 +80,13 @@ jobs:
           node-version: "22"
 
       - name: Set up Python 3.12
-        if: inputs.mode == 'arcade-improve' || inputs.mode == 'sync-fork' || inputs.mode == 'bug-fix-scaffold' || inputs.mode == 'speed-loop'
+        if: inputs.mode == 'arcade-improve' || inputs.mode == 'sync-fork' || inputs.mode == 'bug-fix-scaffold' || inputs.mode == 'speed-loop' || inputs.mode == 'dogfood-self'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Cache arcade-agent wheelhouse
-        if: inputs.mode == 'arcade-improve'
+        if: inputs.mode == 'arcade-improve' || inputs.mode == 'dogfood-self'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/pip
@@ -104,11 +106,36 @@ jobs:
           case "$MODE" in
             selfcheck)
               npm run selfcheck | tee out/selfcheck.json
+              node --experimental-strip-types src/vitals-ratchet.ts \
+                --baseline triage-state/vitals-baseline.json \
+                --out out/vitals.json \
+                --min-cache-rate 95.0 \
+                --enforce-ratchet \
+                --summary-out "$GITHUB_STEP_SUMMARY"
               {
                 echo "## cloudflare-agents-maintainer — selfcheck"
                 echo ""
                 echo "- Mode: \`selfcheck\` | \`dry_run=$DRY_RUN\` | \`upstream_automation=false\`"
               } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+
+            dogfood-self)
+              npm run typecheck
+              npm test
+              node --experimental-strip-types src/optimizer-agent.ts \
+                --mode dogfood-self \
+                --repo-dir . \
+                --target-repo "$SELF_REPO" \
+                --dry-run "$DRY_RUN" \
+                --out out/optimizer-report.json \
+                --pr-body-out out/pr-body.md
+              node --experimental-strip-types src/vitals-ratchet.ts \
+                --baseline triage-state/vitals-baseline.json \
+                --out out/vitals.json \
+                --min-cache-rate 95.0 \
+                --enforce-ratchet \
+                --summary-out "$GITHUB_STEP_SUMMARY"
+              cat out/pr-body.md >> "$GITHUB_STEP_SUMMARY"
               ;;
 
             sync-fork)
@@ -168,11 +195,24 @@ jobs:
                 arcade-agent --version > out/arcade-version.txt 2>&1 || true
               fi
               bash scripts/link-fork-cf-agents.sh --mode selfcheck --fork-dir target-fork --receipt-out out/codegraph-receipt.json | tee out/arcade-improve.json
+              node --experimental-strip-types src/optimizer-agent.ts \
+                --mode arcade-improve \
+                --repo-dir target-fork \
+                --target-repo "$FORK_REPO" \
+                --dry-run "$DRY_RUN" \
+                --out out/optimizer-report.json \
+                --pr-body-out out/pr-body.md
+              node --experimental-strip-types src/vitals-ratchet.ts \
+                --baseline triage-state/vitals-baseline.json \
+                --out out/vitals.json \
+                --min-cache-rate 95.0 \
+                --enforce-ratchet \
+                --summary-out "$GITHUB_STEP_SUMMARY"
               {
                 echo "## cloudflare-agents — arcade-improve"
                 echo ""
-                echo "- Target: \`tuannx/agents/packages/agents/src\` | \`dry_run=$DRY_RUN\`"
-                echo "- Custom gates (hibernation, empty-stream, barrel-cycle) executed."
+                echo "- Target: \`AIKitLLC/agents/packages/agents/src\` | \`dry_run=$DRY_RUN\`"
+                echo "- OptimizerAgent executed with AP-01..AP-05 prefix, stagnation early-stop, and target rotation."
               } >> "$GITHUB_STEP_SUMMARY"
               ;;
 
@@ -208,6 +248,18 @@ jobs:
               fh.write("\n".join(lines) + "\n")
           PY
               bash scripts/link-fork-cf-agents.sh --mode selfcheck --fork-dir target-fork --receipt-out out/codegraph-receipt.json | tee out/scaffold-check.json
+              ISSUE_REF=""
+              if [ -n "$ISSUE_NUMBER" ]; then
+                ISSUE_REF="${UPSTREAM_REPO}#${ISSUE_NUMBER}"
+              fi
+              node --experimental-strip-types src/optimizer-agent.ts \
+                --mode bug-fix \
+                --repo-dir target-fork \
+                --target-repo "$FORK_REPO" \
+                --issue-ref "$ISSUE_REF" \
+                --dry-run "$DRY_RUN" \
+                --out out/optimizer-report.json \
+                --pr-body-out out/pr-body.md
               ;;
 
             self-rebuild-rerun)
