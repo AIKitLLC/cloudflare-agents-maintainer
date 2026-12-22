@@ -3,7 +3,7 @@
   "project": "cloudflare-agents",
   "run_label": "wave-5-cache-95-plus",
   "commit_sha": "local",
-  "timestamp": "2026-12-21T20:01:46.455Z",
+  "timestamp": "2026-12-22T02:18:34.114Z",
   "composite_score": 94.39,
   "kv_prefix_cache_hit_rate_pct": 96.31,
   "axis_scores": [
