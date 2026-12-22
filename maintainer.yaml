@@ -1,4 +1,4 @@
-# Standalone self-dogfooding maintainer configuration for cloudflare/agents <-> tuannx/agents.
+# Standalone self-dogfooding maintainer configuration for cloudflare/agents <-> AIKitLLC/agents.
 #
 # Copyright 2026 AI Kit LLC. Licensed under the Apache License, Version 2.0.
 
@@ -7,7 +7,7 @@ project: "cloudflare-agents"
 language: "typescript"
 lang_tag: "TS"
 upstream_repo: "cloudflare/agents"
-fork_repo: "tuannx/agents"
+fork_repo: "AIKitLLC/agents"
 
 llm_provider:
   provider: "deepseek"

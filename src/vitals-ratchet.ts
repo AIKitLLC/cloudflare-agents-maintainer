@@ -129,7 +129,7 @@ export function simulatePrefixCacheHitRate(turns = 40): PrefixCacheSimulationRes
     .join("\n")
     .repeat(12); // realistic ~7KB AGENTS + instructions + tool catalog prefix
 
-  const systemPrefix = buildImmutableSystemPrefix("tuannx/agents", staticDocs);
+  const systemPrefix = buildImmutableSystemPrefix("AIKitLLC/agents", staticDocs);
   const sampleFileBody = "export class SampleAgent { onStart() {} onChatRecovery() { return { continue: false }; } }\n".repeat(4);
   const readCache = new ReadObservationCache();
 

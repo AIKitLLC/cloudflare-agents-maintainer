@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Standalone self-dogfooding OSS maintainer agent for cloudflare/agents <-> tuannx/agents using Node 22 native strip-types, rul-codegraph MCP, and Meta Model API.",
+  "description": "Standalone self-dogfooding OSS maintainer agent for cloudflare/agents <-> AIKitLLC/agents using Node 22 native strip-types, rul-codegraph MCP, and DeepSeek Flash.",
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",

@@ -81,7 +81,7 @@ jobs:
           assert cfg["schema_version"] == "1.0"
           assert cfg["project"] == "cloudflare-agents"
           assert cfg["upstream_repo"] == "cloudflare/agents"
-          assert cfg["fork_repo"] == "tuannx/agents"
+          assert cfg["fork_repo"] == "AIKitLLC/agents"
           assert cfg["governance"]["upstream_automation"] is False
           assert cfg["llm_provider"]["provider"] == "deepseek"
           assert cfg["llm_provider"]["default_model"] == "deepseek-flash"
